@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ricoh Service Profile Logs & Analytics</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        /* Modern Webkit Scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #111827; /* gray-900 */
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #374151; /* gray-700 */
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4b5563; /* gray-600 */
+        }
+
+        /* Input Smooth Glow Transitions */
+        input, textarea {
+            transition: all 0.2s ease-in-out !important;
+        }
+        input:focus, textarea:focus {
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.3); /* Smooth Red Aura */
+            transform: translateY(-1px);
+        }
+
+        /* Profile Card Hover Animations */
+        .profile-card {
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.25s ease;
+        }
+        .profile-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Dashboard Stat Pulse Glows */
+        .stat-glow-green {
+            animation: pulse-green 3s infinite alternate;
+        }
+        .stat-glow-amber {
+            animation: pulse-amber 3s infinite alternate;
+        }
+        @keyframes pulse-green {
+            0% { box-shadow: 0 0 5px rgba(34, 197, 94, 0.1); }
+            100% { box-shadow: 0 0 15px rgba(34, 197, 94, 0.3); }
+        }
+        @keyframes pulse-amber {
+            0% { box-shadow: 0 0 5px rgba(245, 158, 11, 0.1); }
+            100% { box-shadow: 0 0 15px rgba(245, 158, 11, 0.3); }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen font-sans antialiased">
+
+    <header class="bg-gray-800 border-b border-gray-700 p-4 sticky top-0 z-50 shadow-md">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <h1 class="text-2xl font-bold tracking-wide text-red-500 flex items-center gap-2 select-none">
+                <span class="animate-pulse">🔴</span> RICOH Pro Service Registry
+            </h1>
+            
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="stat-glow-green bg-gray-900 px-4 py-2 rounded-lg text-xs border border-gray-700 text-center transition-all">
+                    <span class="block text-gray-500 font-bold uppercase tracking-wider">Machine Profiles</span>
+                    <span id="total-profiles" class="font-bold text-xl text-green-400">0</span>
+                </div>
+                <div class="stat-glow-amber bg-gray-900 px-4 py-2 rounded-lg text-xs border border-gray-700 text-center transition-all">
+                    <span class="block text-gray-500 font-bold uppercase tracking-wider">Service Visits</span>
+                    <span id="total-visits" class="font-bold text-xl text-amber-400">0</span>
+                </div>
+                
+                <div class="flex gap-1.5 ml-2">
+                    <button onclick="exportToCSV()" title="Download Backup to Excel/CSV" class="bg-gray-750 hover:bg-gray-600 text-white font-medium text-xs py-2 px-3 rounded border border-gray-600 transition-all hover:border-gray-500 active:scale-95 shadow-lg">
+                        📥 Export Excel
+                    </button>
+                    <label class="bg-gray-750 hover:bg-gray-600 text-white font-medium text-xs py-2 px-3 rounded border border-gray-600 transition-all hover:border-gray-500 active:scale-95 shadow-lg cursor-pointer text-center">
+                        📤 Import Backup
+                        <input type="file" id="import-file" accept=".json" onchange="importBackup(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <section class="lg:col-span-1 bg-gray-800 p-5 rounded-xl border border-gray-700 shadow-xl h-fit sticky top-24">
+            <div class="flex justify-between items-center mb-4 border-b border-gray-700 pb-2">
+                <h2 id="form-title" class="text-xl font-semibold text-gray-300">Log New Service Entry</h2>
+                <button id="cancel-edit-btn" onclick="resetFormState()" class="hidden text-xs bg-gray-700 hover:bg-gray-600 px-2 py-1 rounded text-gray-300 transition-colors">
+                    Cancel Edit
+                </button>
+            </div>
+            
+            <form id="service-form" class="space-y-4">
+                <input type="hidden" id="editing-id" value="">
+
+                <div>
+                    <label class="block text-xs font-medium uppercase tracking-wider text-gray-400 mb-1">Date *</label>
+                    <input type="date" id="date" required class="w-full bg-gray-700 border border-gray-600 rounded p-2 text-white focus:outline-none focus:border-red-500">
+                </div>
+                
+                <div class="relative">
+                    <label class="block text-xs font-medium uppercase tracking-wider text-gray-400 mb-1">Customer Name *</label>
+                    <input type="text" id="customer" required placeholder="e.g. ABC Trading Sdn Bhd" oninput="handleCustomerInput()" autocomplete="off" class="w-full bg-gray-700 border border-gray-600 rounded p-2 text-white placeholder-gray-500 focus:outline-none focus:border-red-500">
+                    <div id="autocomplete-list" class="absolute z-50 left-0 right-0 bg-gray-750 border border-gray-600 rounded mt-1 max-h-40 overflow-y-auto hidden shadow-2xl"></div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-medium uppercase tracking-wider text-gray-400 mb-1">Ricoh Model *</label>
+                        <input type="text" id="model" required placeholder="e.g. IM C3000" class="w-full bg-gray-700 border border-gray-600 rounded p-2 text-white placeholder-gray-500 focus:outline-none focus:border-red-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium uppercase tracking-wider text-gray-400 mb-1">Serial Number *</label>
+                        <input type="text" id="serial" required placeholder="e.g. W547P400123" class="w-full bg-gray-700 border border-gray-600 rounded p-2 text-white placeholder-gray-500 focus:outline-none focus:border-red-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium uppercase tracking-wider text-gray-400 mb-1">Meter Reading *</label>
+                    <input type="text" id="meter" required placeholder="e.g. 125,432 / Color: 4,201" class="w-full bg-gray-700 border border-gray-600 rounded p-2 text-white placeholder-gray-400 focus:outline-none focus:border-red-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium uppercase tracking-wider text-gray-400 mb-1">Work Done</label>
+                    <textarea id="workDone" rows="3" placeholder="e.g. Replaced PCU unit, cleaned fuser rollers..." class="w-full bg-gray-700 border border-gray-600 rounded p-2 text-white placeholder-gray-500 focus:outline-none focus:border-red-500"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-medium uppercase tracking-wider text-gray-400 mb-1">Remark 1 (Parts)</label>
+                        <input type="text" id="remark1" placeholder="Parts changed" class="w-full bg-gray-700 border border-gray-600 rounded p-2 text-white placeholder-gray-500 focus:outline-none focus:border-red-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium uppercase tracking-wider text-gray-400 mb-1">Remark 2 (Follow-up)</label>
+                        <input type="text" id="remark2" placeholder="Next action item" class="w-full bg-gray-700 border border-gray-600 rounded p-2 text-white placeholder-gray-500 focus:outline-none focus:border-red-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium uppercase tracking-wider text-gray-400 mb-1">Upload Machine Photo</label>
+                    <input type="file" id="photo" accept="image/*" class="w-full text-xs text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-gray-600 file:text-white hover:file:bg-gray-500 cursor-pointer">
+                    <div id="preview-container" class="mt-2 hidden flex items-center gap-2">
+                        <img id="img-preview" src="" class="h-14 w-auto rounded border border-gray-600 object-cover">
+                        <button type="button" onclick="removePreviewPhoto()" class="text-xs text-red-400 hover:underline">Remove</button>
+                    </div>
+                </div>
+                <button type="submit" id="submit-btn" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded transition-all shadow active:scale-[0.99]">
+                    Save to Device
+                </button>
+            </form>
+        </section>
+
+        <section class="lg:col-span-2 flex flex-col space-y-4">
+            <div class="bg-gray-800 p-4 rounded-xl border border-gray-700 shadow-xl">
+                <input type="text" id="search-bar" placeholder="🔍 Search Profiles by Customer Name, Model, or Serial Number..." class="w-full bg-gray-700 border border-gray-600 rounded p-3 text-white placeholder-gray-400 focus:outline-none focus:border-red-500">
+            </div>
+
+            <div id="profiles-container" class="space-y-6 overflow-y-auto max-h-[75vh] pr-1">
+                </div>
+        </section>
+    </main>
+
+    <div id="image-modal" class="fixed inset-0 bg-black bg-opacity-80 hidden justify-center items-center p-4 z-50 animate-fade-in" onclick="closeModal()">
+        <div class="relative max-w-3xl max-h-[90vh]">
+            <img id="modal-img" src="" class="max-w-full max-h-[85vh] rounded shadow-2xl border border-gray-800">
+            <p class="text-center text-sm text-gray-400 mt-2">Click anywhere to close</p>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('date').value = new Date().toISOString().split('T')[0];
+
+        let serviceLogs = JSON.parse(localStorage.getItem('ricohLogs')) || [];
+        let currentBase64Image = "";
+
+        document.getElementById('photo').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    currentBase64Image = event.target.result;
+                    document.getElementById('img-preview').src = currentBase64Image;
+                    document.getElementById('preview-container').classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function removePreviewPhoto() {
+            currentBase64Image = "";
+            document.getElementById('photo').value = "";
+            document.getElementById('preview-container').classList.add('hidden');
+        }
+
+        function exportToCSV() {
+            if (serviceLogs.length === 0) {
+                alert("There are no recorded service logs to export yet!");
+                return;
+            }
+
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "Date,Customer Name,Ricoh Model,Serial Number,Meter Reading,Remark 1 (Parts),Remark 2 (Follow-up),Work Done\n";
+
+            serviceLogs.forEach(log => {
+                let customer = `"${log.customer.replace(/"/g, '""')}"`;
+                let model = `"${log.model.replace(/"/g, '""')}"`;
+                let serial = `"${log.serial.replace(/"/g, '""')}"`;
+                let meter = `"${log.meter.replace(/"/g, '""')}"`;
+                let r1 = `"${log.remark1.replace(/"/g, '""')}"`;
+                let r2 = `"${log.remark2.replace(/"/g, '""')}"`;
+                let work = `"${log.workDone.replace(/"/g, '""')}"`;
+
+                csvContent += `${log.date},${customer},${model},${serial},${meter},${r1},${r2},${work}\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `ricoh_service_report_${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function importBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsedData = JSON.parse(e.target.result);
+                    if (Array.isArray(parsedData)) {
+                        if(confirm(`Found ${parsedData.length} records in backup file. Overwrite current local device database list?`)) {
+                            serviceLogs = parsedData;
+                            localStorage.setItem('ricohLogs', JSON.stringify(serviceLogs));
+                            renderProfiles();
+                            alert("Database successfully restored!");
+                        }
+                    } else {
+                        alert("Invalid backup file architecture pattern discovered.");
+                    }
+                } catch(err) {
+                    alert("Error reading file backup content strings mapping.");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function handleCustomerInput() {
+            const inputVal = document.getElementById('customer').value.trim().toLowerCase();
+            const dropdown = document.getElementById('autocomplete-list');
+            dropdown.innerHTML = "";
+
+            if (!inputVal) {
+                dropdown.classList.add('hidden');
+                return;
+            }
+
+            const uniqueCustomers = [...new Set(serviceLogs.map(log => log.customer))];
+            const matches = uniqueCustomers.filter(c => c.toLowerCase().includes(inputVal));
+
+            if (matches.length === 0) {
+                dropdown.classList.add('hidden');
+                return;
+            }
+
+            dropdown.classList.remove('hidden');
+            matches.forEach(matchName => {
+                const row = document.createElement('div');
+                row.className = "p-2 hover:bg-gray-700 cursor-pointer text-sm border-b border-gray-700 border-opacity-30 last:border-0";
+                row.textContent = matchName;
+                row.onclick = function() {
+                    document.getElementById('customer').value = matchName;
+                    dropdown.classList.add('hidden');
+                    
+                    const lastMachineLog = serviceLogs.find(log => log.customer === matchName);
+                    if (lastMachineLog && !document.getElementById('editing-id').value) {
+                        document.getElementById('model').value = lastMachineLog.model;
+                        document.getElementById('serial').value = lastMachineLog.serial;
+                    }
+                };
+                dropdown.appendChild(row);
+            });
+        }
+
+        document.addEventListener('click', function(e) {
+            if (e.target.id !== 'customer') {
+                document.getElementById('autocomplete-list').classList.add('hidden');
+            }
+        });
+
+        document.getElementById('service-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const editId = document.getElementById('editing-id').value;
+
+            const logData = {
+                date: document.getElementById('date').value,
+                customer: document.getElementById('customer').value.trim(),
+                model: document.getElementById('model').value.trim().toUpperCase(),
+                serial: document.getElementById('serial').value.trim().toUpperCase(),
+                meter: document.getElementById('meter').value.trim(),
+                workDone: document.getElementById('workDone').value || "No detailed service notes.",
+                remark1: document.getElementById('remark1').value || "-",
+                remark2: document.getElementById('remark2').value || "-",
+                photo: currentBase64Image
+            };
+
+            if (editId) {
+                const targetIndex = serviceLogs.findIndex(log => log.id === parseInt(editId));
+                if (targetIndex !== -1) {
+                    serviceLogs[targetIndex] = { ...serviceLogs[targetIndex], ...logData };
+                }
+            } else {
+                logData.id = Date.now();
+                serviceLogs.unshift(logData);
+            }
+
+            localStorage.setItem('ricohLogs', JSON.stringify(serviceLogs));
+            resetFormState();
+            renderProfiles();
+        });
+
+        window.startEditLog = function(id) {
+            const logToEdit = serviceLogs.find(log => log.id === id);
+            if (!logToEdit) return;
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            document.getElementById('editing-id').value = logToEdit.id;
+            document.getElementById('form-title').textContent = "⚠️ Editing Record";
+            document.getElementById('form-title').className = "text-xl font-bold text-amber-400";
+            document.getElementById('submit-btn').textContent = "Update Record Entry";
+            document.getElementById('submit-btn').className = "w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 px-4 rounded transition-all shadow";
+            document.getElementById('cancel-edit-btn').classList.remove('hidden');
+
+            document.getElementById('date').value = logToEdit.date;
+            document.getElementById('customer').value = logToEdit.customer;
+            document.getElementById('model').value = logToEdit.model;
+            document.getElementById('serial').value = logToEdit.serial;
+            document.getElementById('meter').value = logToEdit.meter;
+            document.getElementById('workDone').value = logToEdit.workDone;
+            document.getElementById('remark1').value = logToEdit.remark1 === "-" ? "" : logToEdit.remark1;
+            document.getElementById('remark2').value = logToEdit.remark2 === "-" ? "" : logToEdit.remark2;
+
+            if (logToEdit.photo) {
+                currentBase64Image = logToEdit.photo;
+                document.getElementById('img-preview').src = logToEdit.photo;
+                document.getElementById('preview-container').classList.remove('hidden');
+            } else {
+                removePreviewPhoto();
+            }
+        };
+
+        function resetFormState() {
+            document.getElementById('service-form').reset();
+            document.getElementById('editing-id').value = "";
+            document.getElementById('date').value = new Date().toISOString().split('T')[0];
+            
+            document.getElementById('form-title').textContent = "Log New Service Entry";
+            document.getElementById('form-title').className = "text-xl font-semibold text-gray-300";
+            document.getElementById('submit-btn').textContent = "Save to Device";
+            document.getElementById('submit-btn').className = "w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded transition-all shadow";
+            document.getElementById('cancel-edit-btn').classList.add('hidden');
+            
+            removePreviewPhoto();
+        }
+
+        function renderProfiles(filterText = "") {
+            const container = document.getElementById('profiles-container');
+            container.innerHTML = "";
+
+            const profileGroups = {};
+            
+            serviceLogs.forEach(log => {
+                const uniqueKey = `${log.customer}⚡${log.model}⚡${log.serial}`;
+                if (!profileGroups[uniqueKey]) {
+                    profileGroups[uniqueKey] = {
+                        customer: log.customer,
+                        model: log.model,
+                        serial: log.serial,
+                        history: []
+                    };
+                }
+                profileGroups[uniqueKey].history.push(log);
+            });
+
+            const searchLower = filterText.toLowerCase();
+            const filteredKeys = Object.keys(profileGroups).filter(key => {
+                const group = profileGroups[key];
+                return group.customer.toLowerCase().includes(searchLower) ||
+                       group.model.toLowerCase().includes(searchLower) ||
+                       group.serial.toLowerCase().includes(searchLower);
+            });
+
+            document.getElementById('total-profiles').textContent = Object.keys(profileGroups).length;
+            document.getElementById('total-visits').textContent = serviceLogs.length;
+
+            if (filteredKeys.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-gray-800 border border-gray-700 rounded-xl p-8 text-center text-gray-500">
+                        No active matching machine profiles found.
+                    </div>`;
+                return;
+            }
+
+            filteredKeys.forEach(key => {
+                const group = profileGroups[key];
+                group.history.sort((a, b) => b.id - a.id);
+
+                const profileBlock = document.createElement('div');
+                profileBlock.className = "profile-card bg-gray-800 border-2 border-gray-700 rounded-xl overflow-hidden shadow-xl";
+
+                let headerHTML = `
+                    <div class="bg-gray-750 p-4 border-b border-gray-700 bg-gradient-to-r from-gray-800 to-gray-750">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-widest text-red-400">Customer Profile</span>
+                                <h3 class="text-xl font-bold text-white tracking-wide">${group.customer}</h3>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <span class="bg-red-950 text-red-300 border border-red-900 text-xs font-semibold px-3 py-1 rounded-full">Model: ${group.model}</span>
+                                <span class="bg-gray-900 text-gray-300 border border-gray-600 text-xs font-mono px-3 py-1 rounded-full">S/N: ${group.serial}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                let historyContainerHTML = `<div class="p-4 space-y-4 bg-gray-800 bg-opacity-50">`;
+
+                group.history.forEach(entry => {
+                    let photoHTML = entry.photo ? 
+                        `<img src="${entry.photo}" onclick="openModal('${entry.photo}')" class="w-full sm:w-28 h-20 object-cover rounded border border-gray-600 cursor-zoom-in hover:opacity-80 transition-all hover:scale-[1.03]">` : 
+                        `<div class="w-full sm:w-28 h-20 bg-gray-900 rounded border border-dashed border-gray-700 flex items-center justify-center text-xs text-gray-600">No Photo</div>`;
+
+                    historyContainerHTML += `
+                        <div class="bg-gray-900 bg-opacity-70 border border-gray-700 rounded-lg p-3 space-y-3 relative group transition-all hover:border-gray-600">
+                            <div class="flex justify-between items-center border-b border-gray-800 pb-1.5">
+                                <span class="text-xs font-mono font-bold text-green-400 bg-gray-800 px-2 py-0.5 rounded border border-gray-700">📅 ${entry.date}</span>
+                                <div class="flex items-center gap-3">
+                                    <button onclick="startEditLog(${entry.id})" class="text-xs text-amber-500 opacity-70 hover:opacity-100 hover:underline transition-opacity">
+                                        ✏️ Edit Entry
+                                    </button>
+                                    <span class="text-gray-600 text-xs">|</span>
+                                    <button onclick="deleteLog(${entry.id})" class="text-xs text-red-500 opacity-60 hover:opacity-100 hover:underline transition-opacity">
+                                        Delete
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-col sm:flex-row justify-between gap-3">
+                                <div class="flex-1 space-y-2">
+                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
+                                        <div class="bg-gray-800 p-2 rounded border border-gray-750">
+                                            <span class="block text-[10px] text-gray-500 font-bold uppercase tracking-wider">Meter Reading</span>
+                                            <span class="text-amber-400 font-bold font-mono break-all">${entry.meter}</span>
+                                        </div>
+                                        <div class="bg-gray-800 p-2 rounded border border-gray-750">
+                                            <span class="block text-[10px] text-gray-500 font-bold uppercase tracking-wider">Remarks (Parts)</span>
+                                            <span class="text-gray-300 block truncate">${entry.remark1}</span>
+                                        </div>
+                                        <div class="bg-gray-800 p-2 rounded border border-gray-750">
+                                            <span class="block text-[10px] text-gray-500 font-bold uppercase tracking-wider">Follow-up Action</span>
+                                            <span class="text-gray-300 block truncate">${entry.remark2}</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="text-xs bg-gray-800 bg-opacity-60 p-2.5 rounded text-gray-300 border border-gray-700 border-opacity-40">
+                                        <span class="block text-[10px] text-gray-400 font-semibold uppercase mb-1">Work Done:</span>
+                                        <p class="whitespace-pre-line leading-relaxed text-gray-200">${entry.workDone}</p>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center justify-center sm:justify-end">
+                                    ${photoHTML}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                historyContainerHTML += `</div>`;
+                profileBlock.innerHTML = headerHTML + historyContainerHTML;
+                container.appendChild(profileBlock);
+            });
+        }
+
+        document.getElementById('search-bar').addEventListener('input', function(e) {
+            renderProfiles(e.target.value);
+        });
+
+        window.deleteLog = function(id) {
+            if(confirm("Delete this specific service log entry?")) {
+                serviceLogs = serviceLogs.filter(log => log.id !== id);
+                localStorage.setItem('ricohLogs', JSON.stringify(serviceLogs));
+                renderProfiles(document.getElementById('search-bar').value);
+                if (document.getElementById('editing-id').value == id) resetFormState();
+            }
+        }
+
+        window.openModal = function(src) {
+            document.getElementById('modal-img').src = src;
+            document.getElementById('image-modal').classList.remove('hidden');
+            document.getElementById('image-modal').classList.add('flex');
+        }
+        window.closeModal = function() {
+            document.getElementById('image-modal').classList.add('hidden');
+            document.getElementById('image-modal').classList.remove('flex');
+        }
+
+        renderProfiles();
+    </script>
+</body>
+</html>
